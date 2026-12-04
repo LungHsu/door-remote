@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>鐵捲門藍牙遙控器</title>
+  <style>
+    :root {
+      --ios-bg: #F2F2F7;
+      --ios-card: #FFFFFF;
+      --ios-blue: #007AFF;
+      --ios-green: #34C759;
+      --ios-red: #FF3B30;
+      --ios-gray: #8E8E93;
+      --ios-text: #1C1C1E;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--ios-bg);
+      color: var(--ios-text);
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 100vh;
+    }
+    .card {
+      background: var(--ios-card);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #E5E5EA;
+      color: var(--ios-gray);
+      white-space: nowrap;
+    }
+    .badge.connected { background: #D1F2D9; color: #1E8E3E; }
+    .badge.connecting { background: #FFF3CD; color: #856404; }
+    .badge.unauthorized { background: #FFE5E5; color: #C62828; }
+
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .auth-input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #D1D1D6;
+      border-radius: 10px;
+      font-size: 15px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .login-btn-row {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-login {
+      flex: 2;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: white;
+      background: var(--ios-blue);
+      cursor: pointer;
+    }
+    .btn-logout {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: white;
+      background: var(--ios-gray);
+      cursor: pointer;
+    }
+    .btn-logout:disabled {
+      background: #E5E5EA;
+      color: #AEAEB2;
+      cursor: not-allowed;
+    }
+    .logged-user-box {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #F2F2F7;
+      font-size: 14px;
+      font-weight: 600;
+      color: #1C1C1E;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .conn-btn-group {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-connect {
+      flex: 2;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+      background: var(--ios-blue);
+      cursor: pointer;
+    }
+    .btn-connect:disabled {
+      background: #A0C8FF;
+      cursor: not-allowed;
+    }
+    .btn-disconnect {
+      flex: 1;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+      background: var(--ios-red);
+      cursor: pointer;
+    }
+    .btn-disconnect:disabled {
+      background: #E5E5EA;
+      color: var(--ios-gray);
+      cursor: not-allowed;
+    }
+
+    .feedback-banner {
+      text-align: center;
+      padding: 12px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 16px;
+      background: #E5E5EA;
+      color: #666;
+      transition: all 0.2s;
+    }
+    .feedback-banner.active {
+      background: #D1F2D9;
+      color: #1E8E3E;
+    }
+    .feedback-banner.denied {
+      background: #FFE5E5;
+      color: #C62828;
+    }
+
+    .control-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 6px 0;
+    }
+    .ctrl-btn {
+      width: 100%;
+      height: 90px;
+      border: none;
+      border-radius: 18px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    .ctrl-btn:active {
+      transform: scale(0.97);
+      opacity: 0.85;
+    }
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .btn-up { background: var(--ios-blue); color: white; }
+    .btn-stop { background: var(--ios-red); color: white; }
+    .btn-down { background: var(--ios-blue); color: white; }
+
+    #log {
+      height: 110px;
+      overflow-y: auto;
+      background: #1C1C1E;
+      color: #32D74B;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 10px;
+      border-radius: 10px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 帳號密碼登入驗證區 -->
+  <div class="card">
+    <div class="status-row">
+      <span style="font-weight: 700; font-size: 18px;">使用資格登入</span>
+      <span id="authBadge" class="badge unauthorized">未登入</span>
+    </div>
+
+    <form id="loginForm" class="login-form" onsubmit="handleLogin(event)">
+      <input
+        id="usernameInput"
+        class="auth-input"
+        type="text"
+        placeholder="請輸入帳號"
+        autocomplete="username"
+        required
+      />
+      <input
+        id="passwordInput"
+        class="auth-input"
+        type="password"
+        placeholder="請輸入密碼"
+        autocomplete="current-password"
+        required
+      />
+      <div class="login-btn-row">
+        <button id="loginBtn" class="btn-login" type="submit">登入確認資格</button>
+        <button id="logoutBtn" class="btn-logout" type="button" onclick="handleLogout()" disabled>登出</button>
+      </div>
+    </form>
+
+    <div id="loggedUserBox" class="logged-user-box">
+      <span id="loggedUserText">目前登入：-</span>
+      <button class="btn-logout" style="flex: 0 0 auto; padding: 8px 14px; background: var(--ios-red);" type="button" onclick="handleLogout()">登出</button>
+    </div>
+  </div>
+
+  <!-- 連線狀態區 -->
+  <div class="card">
+    <div class="status-row">
+      <span style="font-weight: 700; font-size: 18px;">鐵捲門藍牙控制</span>
+      <span id="statusBadge" class="badge">未連線</span>
+    </div>
+    <div class="conn-btn-group">
+      <button id="connectBtn" class="btn-connect" onclick="manualConnect()" disabled>連線 BT05</button>
+      <button id="disconnectBtn" class="btn-disconnect" onclick="disconnectBluetooth()" disabled>斷開藍牙</button>
+    </div>
+  </div>
+
+  <!-- 動作執行回饋狀態 -->
+  <div id="feedbackBanner" class="feedback-banner">請先登入帳號密碼以取得使用資格</div>
+
+  <!-- 上、停、下 控制按鈕區 -->
+  <div class="card">
+    <div class="control-panel">
+      <button class="ctrl-btn btn-up" onclick="sendCmd('U')" disabled>▲ 上 (18秒自動停)</button>
+      <button class="ctrl-btn btn-stop" onclick="sendCmd('S')" disabled>■ 停</button>
+      <button class="ctrl-btn btn-down" onclick="sendCmd('D')" disabled>▼ 下</button>
+    </div>
+  </div>
+
+  <!-- 通訊紀錄區 -->
+  <div class="card">
+    <div style="font-weight: 600; font-size: 13px; margin-bottom: 6px; color: #666;">通訊紀錄</div>
+    <div id="log">系統啟動中，請先登入確認使用資格...
+</div>
+  </div>
+
+  <script>
+    const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
+    const CHARACTERISTIC_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb';
+    const STORAGE_KEY_AUTH = 'door_remote_logged_user';
+
+    // 可允許使用的帳號密碼清單（可依需求增減或改接後端 API 驗證）
+    const ALLOWED_ACCOUNTS = [
+      { username: 'admin', password: '1234', label: '管理員' },
+      { username: 'user01', password: '1111', label: '住戶 A01' },
+      { username: 'user02', password: '2222', label: '住戶 B02' }
+    ];
+
+    let bluetoothDevice = null;
+    let bleCharacteristic = null;
+    let rxBuffer = '';
+    let autoAttemptId = 0;
+    let autoStopTimer = null;
+    let countdownInterval = null;
+    let currentUser = null;
+
+    function appendLog(text) {
+      const logEl = document.getElementById('log');
+      logEl.textContent += text + '\n';
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setBanner(text, mode = 'neutral') {
+      const banner = document.getElementById('feedbackBanner');
+      banner.textContent = text;
+      banner.classList.remove('active', 'denied');
+      if (mode === 'active') banner.classList.add('active');
+      if (mode === 'denied') banner.classList.add('denied');
+    }
+
+    function setControlButtonsEnabled(enabled) {
+      const buttons = document.querySelectorAll('.ctrl-btn');
+      buttons.forEach(b => {
+        b.disabled = !enabled;
+      });
+    }
+
+    function findAccount(username, password) {
+      const cleanUser = (username || '').trim();
+      const cleanPass = (password || '').trim();
+      return ALLOWED_ACCOUNTS.find(
+        acc => acc.username === cleanUser && acc.password === cleanPass
+      ) || null;
+    }
+
+    function applyAuthUI(user) {
+      currentUser = user;
+      const authBadge = document.getElementById('authBadge');
+      const loginForm = document.getElementById('loginForm');
+      const loggedUserBox = document.getElementById('loggedUserBox');
+      const loggedUserText = document.getElementById('loggedUserText');
+      const connectBtn = document.getElementById('connectBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      authBadge.classList.remove('connected', 'unauthorized');
+
+      if (currentUser) {
+        authBadge.textContent = `已授權：${currentUser.label}`;
+        authBadge.classList.add('connected');
+        loginForm.style.display = 'none';
+        loggedUserBox.style.display = 'flex';
+        loggedUserText.textContent = `已登入帳號：${currentUser.username}（${currentUser.label}）`;
+        logoutBtn.disabled = false;
+
+        if (!bluetoothDevice || !bluetoothDevice.gatt || !bluetoothDevice.gatt.connected) {
+          connectBtn.disabled = false;
+        }
+        setControlButtonsEnabled(true);
+      } else {
+        authBadge.textContent = '未登入';
+        authBadge.classList.add('unauthorized');
+        loginForm.style.display = 'flex';
+        loggedUserBox.style.display = 'none';
+        logoutBtn.disabled = true;
+        connectBtn.disabled = true;
+        setControlButtonsEnabled(false);
+
+        if (bluetoothDevice && bluetoothDevice.gatt && bluetoothDevice.gatt.connected) {
+          disconnectBluetooth();
+        }
+      }
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+      const username = document.getElementById('usernameInput').value;
+      const password = document.getElementById('passwordInput').value;
+
+      const matched = findAccount(username, password);
+      if (!matched) {
+        applyAuthUI(null);
+        setBanner('帳號或密碼錯誤，無使用資格', 'denied');
+        appendLog(`⛔ 登入失敗：帳號「${username.trim()}」驗證未通過`);
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify({
+        username: matched.username,
+        password: matched.password
+      }));
+      document.getElementById('passwordInput').value = '';
+
+      applyAuthUI(matched);
+      setBanner(`歡迎 ${matched.label}，請連線 BT05 操作鐵捲門`, 'active');
+      appendLog(`✅ 登入成功：${matched.username}（${matched.label}）`);
+      tryAutoConnect();
+    }
+
+    function handleLogout() {
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+      document.getElementById('usernameInput').value = '';
+      document.getElementById('passwordInput').value = '';
+      applyAuthUI(null);
+      updateUI('disconnected');
+      setBanner('已登出，請重新登入以使用遙控器', 'neutral');
+      appendLog('🔒 已登出帳號並鎖定操作');
+    }
+
+    function clearAutoStopTimers() {
+      if (autoStopTimer) {
+        clearTimeout(autoStopTimer);
+        autoStopTimer = null;
+      }
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+    }
+
+    function updateUI(state, name = '') {
+      const badge = document.getElementById('statusBadge');
+      const connectBtn = document.getElementById('connectBtn');
+      const disconnectBtn = document.getElementById('disconnectBtn');
+
+      badge.classList.remove('connected', 'connecting');
+
+      if (state === 'connected') {
+        badge.textContent = '已連線：' + name;
+        badge.classList.add('connected');
+        connectBtn.textContent = '已連線';
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = false;
+        setControlButtonsEnabled(Boolean(currentUser));
+        if (currentUser) {
+          setBanner('已連線，請點擊下方按鈕操作', 'neutral');
+        }
+      } else if (state === 'connecting') {
+        badge.textContent = '自動搜尋中...';
+        badge.classList.add('connecting');
+        connectBtn.textContent = '連線中 (3秒)...';
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = true;
+        setBanner('正在嘗試自動連接 BT05...', 'neutral');
+      } else {
+        clearAutoStopTimers();
+        badge.textContent = '未連線';
+        connectBtn.textContent = '連線 BT05';
+        connectBtn.disabled = !currentUser;
+        disconnectBtn.disabled = true;
+        if (!currentUser) {
+          setBanner('請先登入帳號密碼以取得使用資格', 'denied');
+        } else {
+          setBanner('請點擊上方「連線 BT05」手動搜尋', 'neutral');
+        }
+      }
+    }
+
+    function withTimeout(promise, ms) {
+      let timer;
+      const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('TIMEOUT')), ms);
+      });
+      return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+    }
+
+    function handleDisconnected() {
+      bleCharacteristic = null;
+      clearAutoStopTimers();
+      appendLog('⚠️ BT05 已中斷連線');
+      updateUI('disconnected');
+    }
+
+    async function establishGattConnection(device, attemptId = null) {
+      if (!currentUser) {
+        throw new Error('UNAUTHORIZED');
+      }
+
+      bluetoothDevice = device;
+      bluetoothDevice.removeEventListener('gattserverdisconnected', handleDisconnected);
+      bluetoothDevice.addEventListener('gattserverdisconnected', handleDisconnected);
+
+      const server = await bluetoothDevice.gatt.connect();
+      if (attemptId !== null && attemptId !== autoAttemptId) {
+        if (server && server.connected) server.disconnect();
+        throw new Error('ABORTED');
+      }
+
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      if (attemptId !== null && attemptId !== autoAttemptId) {
+        if (server && server.connected) server.disconnect();
+        throw new Error('ABORTED');
+      }
+
+      bleCharacteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
+      if (attemptId !== null && attemptId !== autoAttemptId) {
+        if (server && server.connected) server.disconnect();
+        throw new Error('ABORTED');
+      }
+
+      await bleCharacteristic.startNotifications();
+      bleCharacteristic.addEventListener('characteristicvaluechanged', (event) => {
+        const chunk = new TextDecoder('utf-8').decode(event.target.value);
+        rxBuffer += chunk;
+        if (rxBuffer.includes('\n')) {
+          const lines = rxBuffer.split('\n');
+          rxBuffer = lines.pop();
+          lines.forEach(line => {
+            const msg = line.trim();
+            if (msg) {
+              appendLog('⬅️ 控制器回傳: ' + msg);
+              if (msg === 'OK:UP' && !autoStopTimer) setBanner('✅ 鐵捲門已執行：【▲ 上】', 'active');
+              if (msg === 'OK:STOP') setBanner('✅ 鐵捲門已執行：【■ 停】', 'active');
+              if (msg === 'OK:DOWN') setBanner('✅ 鐵捲門已執行：【▼ 下】', 'active');
+            }
+          });
+        }
+      });
+
+      updateUI('connected', bluetoothDevice.name || 'BT05');
+      appendLog('✅ BT05 連線成功！');
+    }
+
+    async function tryAutoConnect() {
+      if (!currentUser) {
+        updateUI('disconnected');
+        return;
+      }
+
+      if (!navigator.bluetooth || !navigator.bluetooth.getDevices) {
+        appendLog('此瀏覽器不支援背景記憶，請點擊「連線 BT05」手動搜尋。');
+        updateUI('disconnected');
+        return;
+      }
+
+      const currentAttempt = ++autoAttemptId;
+      updateUI('connecting');
+      let targetDevice = null;
+
+      try {
+        await withTimeout((async () => {
+          const devices = await navigator.bluetooth.getDevices();
+          if (currentAttempt !== autoAttemptId) throw new Error('ABORTED');
+
+          const savedBT05 = devices.find(d => d.name && (d.name.startsWith('BT05') || d.name.startsWith('MLT-BT05')));
+          if (!savedBT05) {
+            throw new Error('NO_SAVED_DEVICE');
+          }
+
+          targetDevice = savedBT05;
+          appendLog('發現已記憶裝置：' + savedBT05.name + '，嘗試自動連線...');
+          await establishGattConnection(savedBT05, currentAttempt);
+        })(), 3000);
+
+      } catch (err) {
+        autoAttemptId++;
+        try {
+          if (targetDevice && targetDevice.gatt) targetDevice.gatt.disconnect();
+          if (bluetoothDevice && bluetoothDevice.gatt) bluetoothDevice.gatt.disconnect();
+        } catch (e) {}
+
+        bluetoothDevice = null;
+        bleCharacteristic = null;
+        updateUI('disconnected');
+
+        if (err.message === 'TIMEOUT') {
+          appendLog('⏱️ 超過 3 秒未偵測到裝置，已強制結束自動連線，請點擊「連線 BT05」手動搜尋。');
+        } else if (err.message === 'NO_SAVED_DEVICE') {
+          appendLog('ℹ️ 尚無已記憶裝置，請點擊「連線 BT05」手動搜尋。');
+        } else {
+          appendLog('⚠️ 自動連線未完成，請點擊「連線 BT05」手動搜尋。');
+        }
+      }
+    }
+
+    async function manualConnect() {
+      if (!currentUser) {
+        alert('請先登入帳號密碼確認使用資格！');
+        return;
+      }
+
+      autoAttemptId++;
+      try {
+        if (bluetoothDevice && bluetoothDevice.gatt) {
+          bluetoothDevice.gatt.disconnect();
+        }
+      } catch (e) {}
+      bluetoothDevice = null;
+      bleCharacteristic = null;
+
+      try {
+        appendLog('正在手動搜尋 BT05 裝置...');
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [
+            { namePrefix: 'BT05' },
+            { namePrefix: 'MLT-BT05' }
+          ],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        appendLog('連線中：' + (device.name || 'BT05') + '...');
+        await establishGattConnection(device, null);
+      } catch (err) {
+        updateUI('disconnected');
+        appendLog('❌ 手動連線取消或失敗: ' + err.message);
+      }
+    }
+
+    function disconnectBluetooth() {
+      autoAttemptId++;
+      clearAutoStopTimers();
+      try {
+        if (bluetoothDevice && bluetoothDevice.gatt) {
+          appendLog('正在手動斷開藍牙...');
+          bluetoothDevice.gatt.disconnect();
+        }
+      } catch (e) {}
+      bluetoothDevice = null;
+      bleCharacteristic = null;
+      updateUI('disconnected');
+      appendLog('已斷開藍牙連線');
+    }
+
+    function startUpAutoStopTimer() {
+      clearAutoStopTimers();
+      let remaining = 18;
+      setBanner(`▲ 鐵捲門上升中（${remaining} 秒後自動停止）`, 'active');
+      appendLog('⏱️ 啟動 18 秒上升自動停止計時器');
+
+      countdownInterval = setInterval(() => {
+        remaining--;
+        if (remaining > 0) {
+          setBanner(`▲ 鐵捲門上升中（${remaining} 秒後自動停止）`, 'active');
+        }
+      }, 1000);
+
+      autoStopTimer = setTimeout(() => {
+        clearAutoStopTimers();
+        appendLog('⏱️ 18 秒時間到，自動觸發停止鍵 (S)');
+        sendCmd('S');
+      }, 18000);
+    }
+
+    async function sendCmd(cmd) {
+      if (!currentUser) {
+        alert('請先登入帳號密碼確認使用資格！');
+        return;
+      }
+
+      if (!bleCharacteristic) {
+        alert('請先點擊「連線 BT05」完成連線！');
+        return;
+      }
+
+      setControlButtonsEnabled(false);
+      setTimeout(() => {
+        if (bleCharacteristic && currentUser) {
+          setControlButtonsEnabled(true);
+        }
+      }, 500);
+
+      clearAutoStopTimers();
+
+      const data = new TextEncoder('utf-8').encode(cmd);
+      try {
+        if (bleCharacteristic.properties.writeWithoutResponse) {
+          await bleCharacteristic.writeValueWithoutResponse(data);
+        } else {
+          await bleCharacteristic.writeValue(data);
+        }
+        appendLog(`➡️ [${currentUser.username}] 傳送指令: ${cmd}`);
+
+        if (cmd === 'U') {
+          startUpAutoStopTimer();
+        }
+      } catch (err) {
+        appendLog('❌ 傳送失敗: ' + err.message);
+      }
+    }
+
+    function initApp() {
+      try {
+        const savedRaw = localStorage.getItem(STORAGE_KEY_AUTH);
+        if (savedRaw) {
+          const parsed = JSON.parse(savedRaw);
+          const matched = findAccount(parsed.username, parsed.password);
+          if (matched) {
+            applyAuthUI(matched);
+            appendLog(`✅ 自動登入成功：${matched.username}（${matched.label}）`);
+            tryAutoConnect();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+      applyAuthUI(null);
+      updateUI('disconnected');
+    }
+
+    window.addEventListener('load', initApp);
+  </script>
+</body>
+</html>
