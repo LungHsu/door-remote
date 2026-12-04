@@ -150,8 +150,8 @@
     .badge.connected { background: #D1F2D9; color: #1E8E3E; }
     .badge.connecting { background: #FFF3CD; color: #856404; }
 
-    /* 管理員帳密管理區 */
-    .admin-section-title {
+    /* 自行修改密碼區 */
+    .section-title {
       font-weight: 700;
       font-size: 17px;
       margin-bottom: 10px;
@@ -159,6 +159,43 @@
       justify-content: space-between;
       align-items: center;
     }
+    .pw-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-change-pw {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      color: white;
+      background: var(--ios-blue);
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .pw-msg {
+      display: none;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .pw-msg.success {
+      display: block;
+      background: #D1F2D9;
+      color: #1E8E3E;
+    }
+    .pw-msg.error {
+      display: block;
+      background: #FFE5E5;
+      color: #C62828;
+    }
+
+    /* 管理員帳密管理區 */
     .admin-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -403,9 +440,44 @@
       </div>
     </div>
 
+    <!-- 使用者自行修改密碼區 -->
+    <div class="card">
+      <div class="section-title">
+        <span>修改密碼</span>
+      </div>
+      <div id="pwMessage" class="pw-msg"></div>
+      <form class="pw-form" onsubmit="handleChangePassword(event)">
+        <input
+          id="oldPasswordInput"
+          class="admin-input"
+          type="password"
+          placeholder="請輸入目前密碼"
+          autocomplete="current-password"
+          required
+        />
+        <input
+          id="newPasswordInput"
+          class="admin-input"
+          type="password"
+          placeholder="請輸入新密碼"
+          autocomplete="new-password"
+          required
+        />
+        <input
+          id="confirmPasswordInput"
+          class="admin-input"
+          type="password"
+          placeholder="再次確認新密碼"
+          autocomplete="new-password"
+          required
+        />
+        <button class="btn-change-pw" type="submit">確認修改密碼</button>
+      </form>
+    </div>
+
     <!-- 管理員專用：新增 / 刪除帳密區 -->
     <div id="adminPanel" class="card hidden">
-      <div class="admin-section-title">
+      <div class="section-title">
         <span>帳號權限管理（管理員）</span>
         <button
           type="button"
@@ -446,7 +518,7 @@
     const STORAGE_KEY_AUTH = 'door_remote_logged_user';
     const STORAGE_KEY_ACCOUNTS = 'door_remote_accounts_v1';
 
-    // 預設帳號清單（role: 'admin' 可新增/刪除帳密；role: 'user' 僅可操作遙控）
+    // 預設帳號清單（role: 'admin' 可新增/刪除帳密；role: 'user' 僅可操作遙控與改密碼）
     const INITIAL_ACCOUNTS = [
       { username: 'admin', password: '1234', label: '管理員', role: 'admin' },
       { username: 'user01', password: '1111', label: '住戶 A01', role: 'user' },
@@ -492,6 +564,73 @@
       return accounts.find(
         acc => acc.username === cleanUser && acc.password === cleanPass
       ) || null;
+    }
+
+    function showPwMessage(text, type) {
+      const msgEl = document.getElementById('pwMessage');
+      msgEl.textContent = text;
+      msgEl.className = 'pw-msg ' + type;
+    }
+
+    function clearPwForm() {
+      document.getElementById('oldPasswordInput').value = '';
+      document.getElementById('newPasswordInput').value = '';
+      document.getElementById('confirmPasswordInput').value = '';
+      const msgEl = document.getElementById('pwMessage');
+      msgEl.textContent = '';
+      msgEl.className = 'pw-msg';
+    }
+
+    function handleChangePassword(event) {
+      event.preventDefault();
+      if (!currentUser) {
+        returnToLoginPage();
+        return;
+      }
+
+      const oldPw = document.getElementById('oldPasswordInput').value.trim();
+      const newPw = document.getElementById('newPasswordInput').value.trim();
+      const confirmPw = document.getElementById('confirmPasswordInput').value.trim();
+
+      const target = accounts.find(acc => acc.username === currentUser.username);
+      if (!target || target.password !== oldPw) {
+        showPwMessage('目前密碼輸入錯誤，無法修改。', 'error');
+        return;
+      }
+
+      if (!newPw) {
+        showPwMessage('新密碼不可為空白。', 'error');
+        return;
+      }
+
+      if (newPw !== confirmPw) {
+        showPwMessage('兩次輸入的新密碼不一致。', 'error');
+        return;
+      }
+
+      if (newPw === oldPw) {
+        showPwMessage('新密碼不可與目前密碼相同。', 'error');
+        return;
+      }
+
+      const updated = accounts.map(acc =>
+        acc.username === currentUser.username ? { ...acc, password: newPw } : acc
+      );
+      saveAccounts(updated);
+
+      currentUser = { ...target, password: newPw };
+      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify({
+        username: currentUser.username,
+        password: currentUser.password
+      }));
+
+      clearPwForm();
+      showPwMessage('密碼已成功更新！', 'success');
+      appendLog(`🔑 [${currentUser.username}] 已自行修改登入密碼`);
+
+      if (currentUser.role === 'admin') {
+        renderAccountList();
+      }
     }
 
     function renderAccountList() {
@@ -630,6 +769,7 @@
       currentUser = user;
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('btMainView').classList.remove('hidden');
+      clearPwForm();
 
       const roleText = user.role === 'admin' ? '管理員' : '一般使用者';
       document.getElementById('currentUserLabel').textContent = `已登入：${user.label} (${roleText})`;
@@ -649,6 +789,7 @@
 
     function returnToLoginPage() {
       currentUser = null;
+      clearPwForm();
       document.getElementById('adminPanel').classList.add('hidden');
       document.getElementById('btMainView').classList.add('hidden');
       document.getElementById('loginView').classList.remove('hidden');
